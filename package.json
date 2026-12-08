@@ -5,9 +5,11 @@
   "license": "MIT",
   "type": "module",
   "main": "dist/server.js",
-  "bin": { "chub": "./dist/cli.js" },
+  "bin": {
+    "chub": "./dist/cli.js"
+  },
   "scripts": {
-    "build": "tsc",
+    "build": "tsc && cp src/hub-ui.html dist/",
     "start": "node dist/server.js",
     "prepare": "npm run build"
   },
@@ -18,5 +20,11 @@
     "@types/node": "^26.6.11",
     "typescript": "^7.0.2"
   },
-  "files": ["dist", "src", "SPEC.md", "README.md", "LICENSE"]
+  "files": [
+    "dist",
+    "src",
+    "SPEC.md",
+    "README.md",
+    "LICENSE"
+  ]
 }

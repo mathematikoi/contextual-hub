@@ -6,7 +6,7 @@
  *   node dist/server.js [--port 8100] [--data ./data]
  */
 import http from "node:http";
-import { existsSync, appendFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { Store, type Quad } from "n3";
 import { canonical, stale, shrink } from "contextual-memory/dist/queries.js";
@@ -36,6 +36,9 @@ const PORT = Number(flag("--port", "8100"));
 const DATA = flag("--data", "./data");
 
 let meta: HubMeta = loadMeta(DATA);
+mkdirSync(path.join(DATA, "nq"), { recursive: true });
+mkdirSync(path.join(DATA, "proposals"), { recursive: true });
+mkdirSync(path.join(DATA, "origin"), { recursive: true });
 
 // ---- bootstrap: the admin token is minted once, printed once, stored hashed
 if (!meta.adminTokens?.length) {
@@ -104,6 +107,16 @@ const server = http.createServer(async (req, res) => {
   const url = new URL(req.url ?? "/", "http://hub.local");
   const route = url.pathname;
   try {
+    if (req.method === "GET" && route === "/") {
+      try {
+        const html = readFileSync(new URL("./hub-ui.html", import.meta.url).pathname, "utf8");
+        res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+        return void res.end(html);
+      } catch {
+        return json(res, 500, { error: "ui not shipped with this build (build: tsc && cp src/hub-ui.html dist/)" });
+      }
+    }
+
     if (req.method === "GET" && route === "/health")
       return json(res, 200, { ok: true, projects: Object.keys(meta.projects).length, seq: meta.seq });
 
@@ -276,6 +289,34 @@ const server = http.createServer(async (req, res) => {
         });
       }
       return json(res, 200, { subject: s, projects });
+    }
+
+    // ---- aggregated browsing graph for the review UI ----
+    if (route === "/v1/graph" && req.method === "GET") {
+      const pa = requireProject(auth, "read", "write", "curate", "propose");
+      if (!pa) return json(res, 401, { error: "read scope on a project token required" });
+      const out: { seq: number; projects: any[] } = { seq: meta.seq, projects: [] };
+      for (const project of Object.keys(meta.projects)) {
+        const visible = pa.subs === "all" || (Array.isArray(pa.subs) && (pa.subs as string[]).includes(project)) || project === pa.project;
+        if (!visible) continue;
+        const { live, dead } = await projectStatements(DATA, project);
+        const origins = loadOrigins(DATA, project);
+        const mk = (f: any, status: string) => ({
+          s: u(f.s), p: u(f.p), o: u(f.o),
+          status,
+          entryIds: f.entryIds,
+          assertedAt: f.assertedAt,
+          confidence: f.confidence,
+          model: f.model,
+          rationale: f.rationale,
+          origins: (f.entryIds ?? []).map((e: string) => ({ entry: e, session: origins[e]?.session ?? null })),
+        });
+        out.projects.push({
+          project,
+          facts: [...live.map((f: any) => mk(f, "live")), ...dead.map((f: any) => mk(f, "stale"))],
+        });
+      }
+      return json(res, 200, out);
     }
 
     // ---- SPARQL over the union graph ----

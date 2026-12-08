@@ -1,0 +1,342 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>contextual-hub</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #0d0d12; --panel: #14141b; --line: #27273a; --line2: #1c1c29;
+    --fg: #d6dcee; --dim: #70789a; --live: #7aa2f7; --lit: #b8ce5a; --stale: #555b73;
+    --sel: #e0af68; --mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+    --sans: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 13.5px/1.55 var(--sans); display: flex; flex-direction: column; overflow: hidden; }
+
+  header { display: flex; align-items: center; gap: 14px; padding: 0 14px; height: 52px; background: var(--panel); border-bottom: 1px solid var(--line); flex: none; }
+  .brand { font: 600 14px var(--sans); color: var(--sel); white-space: nowrap; }
+  nav.tabs { display: flex; gap: 2px; }
+  nav.tabs button { background: transparent; border: 1px solid transparent; color: var(--dim); font: 500 13px var(--sans); padding: 6px 14px; border-radius: 7px; cursor: pointer; }
+  nav.tabs button:hover { color: var(--fg); }
+  nav.tabs button.on { color: var(--fg); border-color: var(--line); background: var(--bg); }
+  #tok { flex: 1; max-width: 430px; background: var(--bg); border: 1px solid var(--line); color: var(--fg); font: 12px var(--mono); padding: 6px 12px; border-radius: 7px; outline: none; }
+  #tok:focus { border-color: var(--live); }
+  #tok::placeholder { color: var(--dim); font: 12px var(--sans); }
+  #whoami { font: 11.5px var(--mono); color: var(--dim); white-space: nowrap; }
+  #whoami.ok { color: var(--lit); }
+  #stats { color: var(--dim); font: 12px var(--mono); white-space: nowrap; }
+  #toast { position: fixed; bottom: 14px; left: 14px; color: var(--lit); background: #191926; border: 1px solid var(--line); padding: 7px 12px; border-radius: 8px; font: 12.5px var(--sans); z-index: 50; pointer-events: none; max-width: 60vw; }
+
+  main { flex: 1; min-height: 0; display: grid; grid-template-columns: 320px 1fr; }
+  .view { display: none; position: absolute; inset: 0; }
+  .view.on { display: grid; }
+  #v-browse.on { grid-template-columns: 320px 1fr; }
+  #v-activity.on { display: block; grid-column: 1 / span 2; }
+  .view { position: absolute; inset: 0; }
+
+  aside#elist { border-right: 1px solid var(--line); background: var(--panel); overflow-y: auto; }
+  .aside-head { padding: 10px 12px 6px; position: sticky; top: 0; background: var(--panel); border-bottom: 1px solid var(--line2); z-index: 2; }
+  #efilter { width: 100%; background: var(--bg); border: 1px solid var(--line); color: var(--fg); font: 12.5px var(--sans); padding: 5px 9px; border-radius: 6px; outline: none; }
+  #efilter:focus { border-color: var(--live); }
+  .chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+  .chip { font: 11.5px var(--mono); color: var(--dim); background: var(--bg); border: 1px solid var(--line2); border-radius: 999px; padding: 2px 9px; cursor: pointer; user-select: none; }
+  .chip.on { color: var(--bg); background: var(--live); border-color: var(--live); }
+  .entgroup { color: var(--dim); font: 600 10.5px var(--sans); text-transform: uppercase; letter-spacing: 1.2px; padding: 12px 14px 4px; }
+  .entrow { padding: 6px 12px; cursor: pointer; display: flex; align-items: center; gap: 8px; border-left: 2px solid transparent; }
+  .entrow:hover { background: var(--line2); }
+  .entrow.on { background: var(--line2); border-left-color: var(--sel); }
+  .entrow .nm { font: 12.5px var(--mono); color: var(--fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+  .entrow .ct { font: 11px var(--mono); color: var(--dim); flex: none; }
+  .entrow .pbadge { flex: none; font: 9.5px var(--mono); color: var(--dim); background: var(--line2); padding: 1px 6px; border-radius: 4px; }
+  .aside-foot { color: var(--dim); font: 11.5px var(--sans); padding: 10px 14px; }
+
+  #epage { overflow-y: auto; padding: 22px 26px 80px; }
+  #epage h2 { margin: 0 0 4px; font: 600 19px var(--mono); color: var(--sel); word-break: break-all; }
+  .typepills { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0 4px; }
+  .typepill { font: 11px var(--mono); color: var(--live); border: 1px solid var(--line); border-radius: 999px; padding: 1px 10px; }
+  .strow { background: var(--panel); border: 1px solid var(--line2); border-radius: 10px; padding: 10px 14px; margin: 6px 0; }
+  .strow.stale { opacity: .62; }
+  .st-top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .st-top .trip { font: 13px var(--mono); word-break: break-all; }
+  .st-top .pred { color: var(--live); }
+  .st-top .val { color: var(--lit); }
+  a.term { color: var(--fg); text-decoration: none; border-bottom: 1px dotted var(--dim); cursor: pointer; }
+  a.term:hover { color: var(--sel); border-bottom-color: var(--sel); }
+  .st-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--live); }
+  .strow.stale .st-dot { background: var(--stale); }
+  .pbadge2 { font: 10px var(--mono); color: var(--bg); background: var(--dim); padding: 1px 7px; border-radius: 4px; flex: none; }
+  .st-status { font: 10.5px var(--mono); color: var(--dim); border: 1px solid var(--line); padding: 0 8px; border-radius: 999px; }
+  .st-recv { color: var(--dim); font: 11.5px var(--mono); margin-top: 6px; display: flex; flex-wrap: wrap; gap: 4px 14px; }
+  .st-recv .origin { color: #8e96b8; }
+  .st-reason { color: #8e96b8; font: 12px var(--sans); margin-top: 6px; font-style: italic; }
+  section.stmts h3 { color: var(--dim); font: 600 11px var(--sans); text-transform: uppercase; letter-spacing: 1.2px; margin: 24px 0 6px; }
+  .hint { color: var(--dim); font: 12px var(--sans); margin-top: 14px; }
+  .gone { color: var(--dim); font-style: italic; }
+
+  /* activity feed */
+  #v-activity .wrap { padding: 18px 22px; overflow-y: auto; height: 100%; grid-column: 1 / span 2; }
+  .dayhead { color: var(--sel); font: 600 12px var(--sans); text-transform: uppercase; letter-spacing: 1.2px; margin: 20px 0 6px; }
+  .act { display: flex; align-items: baseline; gap: 12px; padding: 5px 10px; border-left: 2px solid var(--line); margin: 3px 0 3px 2px; }
+  .act:hover { border-left-color: var(--sel); background: var(--line2); border-radius: 0 6px 6px 0; }
+  .act .t { color: var(--dim); font: 11.5px var(--mono); flex: none; }
+  .act .trip { font: 12.5px var(--mono); word-break: break-all; }
+  .act .pred { color: var(--live); }
+  .act .val { color: var(--lit); }
+  .act .pb { flex: none; font: 10px var(--mono); color: var(--dim); background: var(--line2); padding: 1px 6px; border-radius: 4px; }
+
+  #gate { position: fixed; inset: 0; background: rgba(13,13,18,.94); z-index: 40; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; }
+  #gate.hidden { display: none; }
+  #gate h1 { font: 600 20px var(--sans); color: var(--sel); margin: 0; }
+  #gate p { color: var(--dim); max-width: 480px; text-align: center; margin: 0; font-size: 13.5px; }
+  #gate input { width: 380px; background: var(--bg); border: 1px solid var(--line); color: var(--fg); font: 12.5px var(--mono); padding: 10px 12px; border-radius: 8px; outline: none; }
+  #gate input:focus { border-color: var(--live); }
+  #gate .ok { color: var(--lit); font: 12px var(--mono); }
+</style>
+</head>
+<body>
+<header>
+  <span class="brand">contextual-hub</span>
+  <nav class="tabs">
+    <button id="tab-browse" class="on">browse</button>
+    <button id="tab-activity">shared memory timeline</button>
+  </nav>
+  <input id="tok" placeholder="paste a project token to review the hub…" />
+  <span id="whoami"></span>
+  <span id="stats"></span>
+</header>
+<main>
+  <section id="v-browse" class="view on">
+    <aside id="elist">
+      <div class="aside-head">
+        <input id="efilter" placeholder="filter entities…" />
+        <div class="chips" id="projchips"></div>
+      </div>
+      <div id="entlist"></div>
+      <div class="aside-foot">the hub is read-only in this review view; every statement shows its receipts and origin — edits and review queues are M2</div>
+    </aside>
+    <div id="epage"><span class="hint">pick an entity on the left</span></div>
+  </section>
+  <section id="v-activity" class="view"><div class="wrap" id="feed"></div></section>
+</main>
+<div id="gate">
+  <h1>contextual-hub — review</h1>
+  <p>a token minted by the hub admin opens the review surface. tokens are scoped; this view is read-only (knowledge ops' writes come with M2 review queues).</p>
+  <input id="gatetok" placeholder="chub-…" />
+  <span class="ok" id="gatehint"></span>
+</div>
+<div id="toast"></div>
+
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;");
+const toastEl = $("toast");
+const toast = (m) => { toastEl.textContent = m; setTimeout(() => (toastEl.textContent = ""), 3400); };
+const rel = (iso) => {
+  if (!iso) return "";
+  const s = Math.max(0, Date.now() - Date.parse(iso)) / 1000;
+  if (s < 60) return "just now";
+  if (s < 3600) return `${(s / 60) | 0}m ago`;
+  if (s < 86400) return `${(s / 3600) | 0}h ago`;
+  if (s < 7 * 86400) return `${(s / 86400) | 0}d ago`;
+  const d = new Date(iso);
+  return d.toLocaleDateString(undefined, { month: "short", day: "numeric", year: d.getFullYear() === new Date().getFullYear() ? undefined : "numeric" });
+};
+
+let TOKEN = localStorage.getItem("chub.token") ?? "";
+let projects = [];   // [{project, facts:[...]}]
+let selected = null; // subject id (full elevated IRI)
+let projFilter = new Set(); // empty = all projects
+let efilter = "";
+
+const isIriTerm = (t) => !t.startsWith('"');
+const pretty = (t) => t.replace(/^</, "").replace(/>$/, "").replace(/^urn:chub:([^:]+):/, "");
+const projectOf = (t) => (t.match(/^urn:chub:([^:]+):/) ?? [])[1];
+
+function normalize(t) {
+  const noBr = t.replace(/^</, "").replace(/>$/, "");
+  return noBr.startsWith('"') ? noBr.slice(1, noBr.length > 1 && noBr.endsWith('"') ? -1 : undefined) : noBr;
+}
+
+async function api(path, method, body) {
+  const r = await fetch(path, method === "GET"
+    ? { headers: { authorization: `Bearer ${TOKEN}` } }
+    : { method, headers: { authorization: `Bearer ${TOKEN}`, "content-type": "application/json" }, body: JSON.stringify(body) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(`${r.status}: ${j.error ?? r.statusText}`);
+  return j;
+}
+
+function allFacts() {
+  const out = [];
+  for (const p of projects) for (const f of p.facts) out.push({ ...f, proj: p.project });
+  return out;
+}
+
+async function load() {
+  const g = await api("/v1/graph", "GET");
+  projects = g.projects;
+  const live = allFacts().filter((f) => f.status === "live").length;
+  const total = allFacts().length;
+  $("stats").textContent = `${projects.length} project(s) · ${live} live · ${total - live} historical · seq ${g.seq}`;
+  if (selected && !rowsAbout(selected).length) selected = null;
+  renderChips();
+  renderList();
+  renderEntity();
+  renderFeed();
+}
+
+function rowsAbout(subject) { return allFacts().filter((f) => f.s === subject || f.o === subject); }
+
+function renderChips() {
+  const box = $("projchips");
+  box.innerHTML = projects.map((p) =>
+    `<span class="chip ${projFilter.size === 0 || projFilter.has(p.project) ? "on" : ""}" data-p="${esc(p.project)}">${esc(p.project)} ${p.facts.filter((f) => f.status === "live").length}</span>`).join("");
+  box.querySelectorAll(".chip").forEach((c) => c.addEventListener("click", () => {
+    const p = c.dataset.p;
+    if (projFilter.has(p)) projFilter.delete(p); else projFilter.add(p);
+    renderChips(); renderList(); renderEntity();
+  }));
+}
+
+$("efilter").addEventListener("input", (ev) => { efilter = ev.target.value.trim().toLowerCase(); renderList(); });
+
+function entIndex() {
+  const m = new Map();
+  for (const f of allFacts()) {
+    if (projFilter.size && !projFilter.has(f.proj)) continue;
+    for (const t of [f.s, f.o]) {
+      if (!isIriTerm(t)) continue;
+      const key = normalize(t);
+      if (!m.has(key)) m.set(key, { uri: key, proj: projectOf(key) ?? f.proj, deg: 0, staley: true });
+      const e = m.get(key);
+      if (f.status === "live") { e.deg++; e.staley = false; }
+    }
+  }
+  return [...m.values()].sort((a, b) => b.deg - a.deg || a.uri.localeCompare(b.uri));
+}
+
+function renderList() {
+  const ents = entIndex().filter((e) => !efilter || e.uri.toLowerCase().includes(efilter));
+  let html = "";
+  const groups = new Map();
+  for (const e of ents) { const p = e.proj; if (!groups.has(p)) groups.set(p, []); groups.get(p).push(e); }
+  for (const [p, list] of groups) {
+    if (projFilter.size && !projFilter.has(p)) continue;
+    html += `<div class="entgroup">${esc(p)}</div>`;
+    for (const e of list.slice(0, 200)) {
+      html += `<div class="entrow ${e.uri === selected ? "on" : ""}" data-uri="${esc(e.uri)}">
+        <span class="nm">${esc(pretty(e.uri))}</span><span class="pbadge">${esc(p)}</span><span class="ct">${e.deg}</span>
+      </div>`;
+    }
+  }
+  $("entlist").innerHTML = html || `<div class="entgroup">nothing</div>`;
+  $("entlist").querySelectorAll(".entrow").forEach((r) =>
+    r.addEventListener("click", () => { selected = r.dataset.uri; renderList(); renderEntity(); }));
+}
+
+function recvLine(f) {
+  const bits = [(f.model ?? "").split("/").pop()?.replace(/-\\d.*$/, "") || "agent", rel(f.assertedAt),
+    `receipt ${f.entryIds.join(", ")}`];
+  if (f.confidence && f.confidence !== "1") bits.push(`conf ${f.confidence}`);
+  const origin = (f.origins ?? []).map((o) => `session ${o.session ?? "?"} · entry ${o.entry}`).map(esc);
+  return `<div class="st-recv">
+    <span>${bits.map(esc).join(" · ")}</span>
+    ${origin.length ? `<span class="origin">↳ origin: ${origin.join(" | ")}</span>` : ""}
+  </div>`;
+}
+
+function strowHtml(f) {
+  const stale = f.status !== "live";
+  const oLink = isIriTerm(f.o)
+    ? `<a class="term" data-uri="${esc(normalize(f.o))}">${esc(pretty(f.o))}</a>`
+    : `<span class="val">${esc(f.o)}</span>`;
+  return `<div class="strow ${stale ? "stale" : ""}">
+    <div class="st-top">
+      <span class="st-dot"></span><span class="pbadge2">${esc(f.proj)}</span>
+      <span class="trip"><span class="pred">${esc(pretty(f.p))}</span> ${oLink}</span>
+      ${stale ? `<span class="st-status">${esc(f.status)}</span>` : ""}
+    </div>
+    ${recvLine(f)}
+    ${f.rationale ? `<div class="st-reason">“${esc(f.rationale)}”</div>` : ""}
+  </div>`;
+}
+
+function renderEntity() {
+  if (!selected) { $("epage").innerHTML = `<span class="hint">pick an entity on the left</span>`; return; }
+  const about = rowsAbout(selected);
+  const outs = about.filter((f) => f.s === selected);
+  const ins = about.filter((f) => f.o === selected);
+  const types = outs.filter((f) => f.p.endsWith("22-rdf-syntax-ns#type") || f.p === "rdf:type" || pretty(f.p) === "type");
+  $("epage").innerHTML = `
+    <h2>${esc(pretty(selected))}</h2>
+    <div class="typepills">${types.map((f) => `<span class="typepill">${esc(pretty(f.o))}</span>`).join("")}</div>
+    <div class="hint">${outs.length} said · ${ins.length} received · across ${new Set(about.map((f) => f.proj)).size} project(s)</div>
+    <section class="stmts"><h3>this entity says</h3>${outs.length ? outs.map(strowHtml).join("") : `<div class="hint">nothing</div>`}</section>
+    <section class="stmts"><h3>statements about it</h3>${ins.length ? ins.map(strowHtml).join("") : `<div class="hint">nothing incoming</div>`}</section>
+  `;
+  $("epage").querySelectorAll("a.term").forEach((a) =>
+    a.addEventListener("click", () => { selected = a.dataset.uri; renderList(); renderEntity(); $("epage").scrollTop = 0; }));
+}
+
+function renderFeed() {
+  let html = "";
+  let lastDay = "";
+  for (const f of allFacts().slice().sort((a, b) => String(b.assertedAt ?? "").localeCompare(String(a.assertedAt ?? "")))) {
+    const day = (f.assertedAt ?? "").slice(0, 10) || "undated";
+    if (day !== lastDay) { lastDay = day; html += `<div class="dayhead">${day}</div>`; }
+    const oLink = isIriTerm(f.o) ? `<a class="term" data-uri="${esc(normalize(f.o))}">${esc(pretty(f.o))}</a>` : `<span class="val">${esc(f.o)}</span>`;
+    html += `<div class="act"><span class="t">${(f.assertedAt ?? "").slice(11, 19)}</span>
+      <a class="term" data-uri="${esc(normalize(f.s))}">${esc(pretty(f.s))}</a>
+      <span class="trip"><span class="pred">${esc(pretty(f.p))}</span> ${oLink}</span>
+      <span class="pb">${esc(f.proj)}</span></div>`;
+  }
+  if (!html) html = `<div class="dayhead">no shared memory yet</div>`;
+  $("feed").innerHTML = html;
+  $("feed").querySelectorAll("a.term").forEach((a) =>
+    a.addEventListener("click", () => {
+      selected = a.dataset.uri; showTab("browse"); renderList(); renderEntity();
+    }));
+}
+
+function showTab(name) {
+  for (const t of ["browse", "activity"]) {
+    $("v-" + t).classList.toggle("on", t === name);
+    $("tab-" + t).classList.toggle("on", t === name);
+  }
+  $("main").style.gridTemplateColumns = name === "browse" ? "320px 1fr" : "1fr";
+  if (name === "browse") { $("elist").style.display = ""; $("epage").style.display = ""; }
+  else { $("elist").style.display = "none"; $("epage").style.display = "none"; }
+}
+$("tab-browse").addEventListener("click", () => showTab("browse"));
+$("tab-activity").addEventListener("click", () => showTab("activity"));
+
+// ---- token gate ----
+async function initWithToken(tok) {
+  TOKEN = tok;
+  try {
+    const w = await api("/v1/whoami", "GET");
+    localStorage.setItem("chub.token", tok);
+    document.title = "contextual-hub";
+    $("whoami").textContent = w.scope === "admin" ? "admin" : `${w.project} · ${w.scopes.join(",")}`;
+    $("whoami").className = "ok";
+    $("gate").classList.add("hidden");
+    await load();
+    return true;
+  } catch (e) {
+    $("gatehint").textContent = "✗ " + e.message;
+    return false;
+  }
+}
+$("gatetok").addEventListener("keydown", (ev) => { if (ev.key === "Enter") initWithToken(ev.target.value.trim()); });
+$("tok").addEventListener("keydown", (ev) => { if (ev.key === "Enter") initWithToken(ev.target.value.trim()); });
+
+// runtime errors surface as toasts, not dead UIs
+addEventListener("unhandledrejection", (ev) => { toast("✗ " + (ev.reason?.message ?? ev.reason)); });
+
+if (TOKEN) initWithToken(TOKEN); else $("gate").classList.remove("hidden");
+</script>
+</body>
+</html>
