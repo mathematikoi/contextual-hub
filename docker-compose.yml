@@ -1,0 +1,35 @@
+# The host this stack runs on.
+x-context: omayma
+
+# contextual-hub: the shared-knowledge layer for contextual memory (SPEC.md is the
+# source of truth). Data lives in the named volume hub-data (memory-as-source:
+# N-Quads + JSON manifests; nightly git mirror to house Gitea is a follow-up op).
+# Start: docker --context omayma compose up -d --build   ·   Stop: docker --context omayma compose down
+name: contextual-hub
+
+services:
+  hub:
+    build:
+      context: .
+    container_name: contextual-hub
+    restart: unless-stopped
+    environment:
+      CHUB_HOST: 0.0.0.0
+    volumes:
+      - hub-data:/hub/data
+    networks:
+      - proxy.mathematikoi.co
+    labels:
+      # TLS and the HTTP→HTTPS redirect are set on the websecure entrypoint of the proxy stack.
+      traefik.enable: "true"
+      traefik.docker.network: proxy.mathematikoi.co
+      traefik.http.routers.contextual-hub.rule: Host(`hub.contextual.mathematikoi.co`)
+      traefik.http.routers.contextual-hub.entrypoints: websecure
+      traefik.http.routers.contextual-hub.tls.certresolver: letsencrypt
+      traefik.http.services.contextual-hub.loadbalancer.server.port: "8100"
+
+volumes:
+  hub-data:
+networks:
+  proxy.mathematikoi.co:
+    external: true

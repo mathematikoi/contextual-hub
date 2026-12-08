@@ -34,6 +34,8 @@ const flag = (name: string, dflt: string) => {
 };
 const PORT = Number(flag("--port", "8100"));
 const DATA = flag("--data", "./data");
+/** dev default is loopback; deployments set CHUB_HOST=0.0.0.0 (behind Traefik, no published ports) */
+const HOST = flag("--host", process.env.CHUB_HOST ?? "127.0.0.1");
 
 let meta: HubMeta = loadMeta(DATA);
 mkdirSync(path.join(DATA, "nq"), { recursive: true });
@@ -348,6 +350,6 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-server.listen(PORT, "127.0.0.1" /* M1: local dogfood; Traefik fronts it at deployment */, () => {
-  console.error(`contextual-hub listening on http://127.0.0.1:${PORT} (data: ${DATA}, projects: ${Object.keys(meta.projects).length})`);
+server.listen(PORT, HOST, () => {
+  console.error(`contextual-hub listening on http://${HOST}:${PORT} (data: ${DATA}, projects: ${Object.keys(meta.projects).length})`);
 });
