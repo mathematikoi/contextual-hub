@@ -180,6 +180,34 @@ data/
 - `hub.contextual.mathematikoi.co` — the hub service behind Traefik (M1
   deployment).
 
+## Wire details (M1 implementation notes — binding for consumers)
+
+- **Elevation happens at the sender.** Local-prefix terms travel already
+  namespaced, as bracketed IRIs: `ex:user` (in project *contextual*) →
+  `<urn:chub:contextual:user>`. The hub stores full IRIs after its store's
+  own term expansion; `w()`/`u()` on the server normalize bracketed ↔ raw.
+- **Literal objects travel re-quoted** (`"17"`, `"Mbark Erras"`); bare scalars
+  are ambiguous by design and the hub refuses them (422 with a hint), because
+  a value that is neither IRI nor quoted literal cannot carry provenance
+  unambiguously through the store's term parser.
+- **Dedupe identity** is (s, p, o) with literals normalized to raw values —
+  pushes are idempotent; re-asserting an unchanged fact acknowledges 0 new.
+- **Payload quads live in named session graphs** at the hub exactly like
+  local memory; raw SPARQL through `/v1/query` therefore needs `GRAPH ?g { … }`
+  clauses for payloads. The hub's own `canonical`/`stale`/`why` paths handle
+  the graph scoping internally — prefer them; raw SPARQL is the escape hatch.
+- **propose-scoped pushes** quarantine into `data/proposals/<project>.jsonl`;
+  nothing becomes canonical without a `write`-scoped token. Review queues are M2.
+- **Direct write-through (`/v1/assert`) requires origin** `{session, entry,
+  model}` — the hub answers 422 (with this spec's URL) otherwise. Tested live:
+  receipt-less writes do not land.
+
+Verified in the M1 dogfood (E2E): 30/30 real statements synced idempotently
+from the contextual project's live ledger; a second agent (different harness,
+different model) writing about `urn:chub:contextual:user` via write-through
+with its own receipt; cross-project union queries both directions;
+`chub why` narrating receipts with origin resolution across projects.
+
 ## Non-goals
 
 - Notion authoring bridge — out of scope (decision recorded).

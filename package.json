@@ -1,0 +1,22 @@
+{
+  "name": "contextual-hub",
+  "version": "0.1.0",
+  "description": "Shared-knowledge layer for contextual memory: centralized knowledge ops with receipts intact.",
+  "license": "MIT",
+  "type": "module",
+  "main": "dist/server.js",
+  "bin": { "chub": "./dist/cli.js" },
+  "scripts": {
+    "build": "tsc",
+    "start": "node dist/server.js",
+    "prepare": "npm run build"
+  },
+  "dependencies": {
+    "contextual-memory": "github:mathematikoi/contextual"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "^7.0.2"
+  },
+  "files": ["dist", "src", "SPEC.md", "README.md", "LICENSE"]
+}
